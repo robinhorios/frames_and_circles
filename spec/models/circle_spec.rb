@@ -40,5 +40,22 @@ RSpec.describe Circle, type: :model do
         expect(circle.errors.full_messages).to include('must be fully contained within the frame')
       end
     end
+
+    context 'when checking for overlap' do
+      let!(:existing_circle) { create(:circle, frame: frame, center_x: 5, center_y: 5, diameter: 4) }
+
+      it 'is invalid if it overlaps with another circle' do
+        overlapping_circle = build(:circle, frame: frame, center_x: 9, center_y: 5, diameter: 4)
+
+        expect(overlapping_circle).not_to be_valid
+        expect(overlapping_circle.errors.full_messages).to include('overlaps with or touches another circle in the same frame')
+      end
+
+      it 'is valid if it does not overlap' do
+        far_away_circle = build(:circle, frame: frame, center_x: 15, center_y: 15, diameter: 2)
+
+        expect(far_away_circle).to be_valid
+      end
+    end
   end
 end
