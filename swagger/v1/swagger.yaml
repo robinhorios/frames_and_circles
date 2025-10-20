@@ -1,0 +1,272 @@
+---
+openapi: 3.0.1
+info:
+  title: API V1
+  version: v1
+paths:
+  "/circles":
+    get:
+      summary: Lists or searches for circles
+      tags:
+      - Circles
+      parameters:
+      - name: center_x
+        in: query
+        required: false
+        schema:
+          type: number
+      - name: center_y
+        in: query
+        required: false
+        schema:
+          type: number
+      - name: radius
+        in: query
+        required: false
+        schema:
+          type: number
+      - name: frame_id
+        in: query
+        required: false
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: successful
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  "$ref": "#/components/schemas/circle"
+  "/circles/{id}":
+    parameters:
+    - name: id
+      in: path
+      description: ID of the circle
+      required: true
+      schema:
+        type: string
+    put:
+      summary: Updates a circle
+      tags:
+      - Circles
+      parameters: []
+      responses:
+        '200':
+          description: circle updated
+        '422':
+          description: invalid request
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                circle:
+                  type: object
+                  properties:
+                    center_x:
+                      type: number
+                      format: float
+                      example: 11.0
+                    center_y:
+                      type: number
+                      format: float
+                      example: 11.0
+    delete:
+      summary: Deletes a circle
+      tags:
+      - Circles
+      responses:
+        '204':
+          description: circle deleted
+  "/frames/{frame_id}/circles":
+    parameters:
+    - name: frame_id
+      in: path
+      description: ID of the frame
+      required: true
+      schema:
+        type: string
+    post:
+      summary: Creates a circle in a frame
+      tags:
+      - Circles
+      parameters: []
+      responses:
+        '201':
+          description: circle created
+        '422':
+          description: invalid request
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                circle:
+                  type: object
+                  properties:
+                    center_x:
+                      type: number
+                      format: float
+                      example: 5.0
+                    center_y:
+                      type: number
+                      format: float
+                      example: 5.0
+                    diameter:
+                      type: number
+                      format: float
+                      example: 2.0
+  "/frames":
+    post:
+      summary: Creates a frame
+      tags:
+      - Frames
+      parameters: []
+      responses:
+        '201':
+          description: frame created
+        '422':
+          description: invalid request
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                frame:
+                  type: object
+                  properties:
+                    center_x:
+                      type: number
+                      format: float
+                      example: 10.0
+                    center_y:
+                      type: number
+                      format: float
+                      example: 10.0
+                    width:
+                      type: number
+                      format: float
+                      example: 20.0
+                    height:
+                      type: number
+                      format: float
+                      example: 20.0
+                    circles_attributes:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          center_x:
+                            type: number
+                            format: float
+                            example: 10.0
+                          center_y:
+                            type: number
+                            format: float
+                            example: 10.0
+                          diameter:
+                            type: number
+                            format: float
+                            example: 5.0
+                      optional: true
+                  required:
+                  - center_x
+                  - center_y
+                  - width
+                  - height
+  "/frames/{id}":
+    parameters:
+    - name: id
+      in: path
+      description: ID of the frame
+      required: true
+      schema:
+        type: string
+    get:
+      summary: Retrieves a frame
+      tags:
+      - Frames
+      responses:
+        '200':
+          description: frame found
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                  center_x:
+                    type: string
+                    format: decimal
+                    example: '10.0'
+                  center_y:
+                    type: string
+                    format: decimal
+                    example: '10.0'
+                  width:
+                    type: string
+                    format: decimal
+                    example: '10.0'
+                  height:
+                    type: string
+                    format: decimal
+                    example: '10.0'
+                  metrics:
+                    type: object
+                    properties:
+                      total_circles:
+                        type: integer
+                      topmost_circle_y:
+                        type: number
+                      bottommost_circle_y:
+                        type: number
+                      leftmost_circle_x:
+                        type: number
+                      rightmost_circle_x:
+                        type: number
+        '404':
+          description: frame not found
+    delete:
+      summary: Deletes a frame
+      tags:
+      - Frames
+      responses:
+        '204':
+          description: frame deleted successfully
+        '422':
+          description: frame has associated circles
+servers:
+- url: http://{defaultHost}
+  variables:
+    defaultHost:
+      default: localhost:3000
+components:
+  schemas:
+    circle:
+      type: object
+      properties:
+        id:
+          type: integer
+        center_x:
+          type: string
+          format: decimal
+        center_y:
+          type: string
+          format: decimal
+        diameter:
+          type: string
+          format: decimal
+        frame_id:
+          type: integer
+      required:
+      - id
+      - center_x
+      - center_y
+      - diameter
+      - frame_id

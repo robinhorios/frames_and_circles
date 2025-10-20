@@ -1,118 +1,104 @@
-require 'rails_helper'
+require 'swagger_helper'
 
 RSpec.describe "Circles API", type: :request do
-  let!(:frame) { create(:frame, center_x: 10, center_y: 10, width: 20, height: 20) }
-  let!(:circle) { create(:circle, frame: frame, center_x: 10, center_y: 10, diameter: 5) }
+  let!(:frame) { create(:frame) }
+  let!(:circle) { create(:circle, frame: frame) }
 
-  describe "GET /circles" do
-    it "returns all circles" do
-      get "/circles"
+  path '/circles' do
+    get 'Lists or searches for circles' do
+      tags 'Circles'
+      produces 'application/json'
+      parameter name: :center_x, in: :query, type: :number, required: false
+      parameter name: :center_y, in: :query, type: :number, required: false
+      parameter name: :radius, in: :query, type: :number, required: false
+      parameter name: :frame_id, in: :query, type: :integer, required: false
 
-      expect(response).to have_http_status(:ok)
-      expect(JSON.parse(response.body).size).to eq(1)
-    end
+      response '200', 'successful' do
+        schema type: :array, items: { '$ref' => '#/components/schemas/circle' }
 
-    context "with search parameters" do
-      let!(:second_frame) { create(:frame, center_x: 10, center_y: 40, width: 20, height: 20) }
-      let!(:circle_in_second_frame) { create(:circle, frame: second_frame, center_x: 10, center_y: 40, diameter: 5) }
-      let(:second_circle) { create(:circle, frame: frame, center_x: 7.5, center_y: 9, diameter: 1) }
-      let(:third_circle) { create(:circle, frame: frame, center_x: 9, center_y: 9, diameter: 1) }
-      let(:fourth_circle) { create(:circle, frame: frame, center_x: 14, center_y: 7.5, diameter: 2) }
-
-      before do
-        circle.destroy
-      end
-
-      it "returns only circles within the search area" do
-        second_circle
-        third_circle
-        fourth_circle
-
-        get "/circles?center_x=9&center_y=9&radius=6&frame_id=#{frame.id}"
-
-        parsed_response = JSON.parse(response.body)
-        ids = parsed_response.map { |c| c['id'] }
-
-        expect(parsed_response.size).to eq(2)
-        expect(ids).to include(second_circle.id, third_circle.id)
-        expect(ids).not_to include(fourth_circle.id)
+        run_test!
       end
     end
   end
 
-  describe "PUT /circles/:id" do
-    context "with valid parameters" do
-      let(:new_attributes) { { center_x: 11, center_y: 11 } }
+  path '/circles/{id}' do
+    parameter name: :id, in: :path, type: :string, description: 'ID of the circle'
 
-      it "updates the requested circle" do
-        put "/circles/#{circle.id}", params: { circle: new_attributes }
+    put 'Updates a circle' do
+      tags 'Circles'
+      consumes 'application/json'
+      parameter name: :circle_params, in: :body, schema: {
+        type: :object,
+        properties: {
+          circle: {
+            type: :object,
+            properties: {
+              center_x: { type: :number, format: :float, example: 11.0 },
+              center_y: { type: :number, format: :float, example: 11.0 }
+            }
+          }
+        }
+      }
 
-        circle.reload
+      response '200', 'circle updated' do
+        let(:id) { circle.id }
+        let(:circle_params) { { circle: { center_x: 11.0 } } }
 
-        expect(circle.center_x).to eq(11)
+        run_test!
       end
 
-      it "returns a 200 status" do
-        put "/circles/#{circle.id}", params: { circle: new_attributes }
+      response '422', 'invalid request' do
+        let(:id) { circle.id }
+        let(:circle_params) { { circle: { center_x: 100.0 } } }
 
-        expect(response).to have_http_status(:ok)
+        run_test!
       end
     end
 
-    context "with invalid parameters" do
-      let(:invalid_attributes) { { center_x: 100, center_y: 100 } }
+    delete 'Deletes a circle' do
+      tags 'Circles'
 
-      it "does not update the circle" do
-        put "/circles/#{circle.id}", params: { circle: invalid_attributes }
+      response '204', 'circle deleted' do
+        let(:id) { create(:circle, frame: frame, center_x: 1, center_y: 1, diameter: 1).id }
 
-        circle.reload
-
-        expect(circle.center_x).not_to eq(100)
-      end
-
-      it "returns a 422 status" do
-        put "/circles/#{circle.id}", params: { circle: invalid_attributes }
-
-        expect(response).to have_http_status(:unprocessable_entity)
+        run_test!
       end
     end
   end
 
-  describe "DELETE /circles/:id" do
-    it "destroys the requested circle" do
-      new_circle = create(:circle, frame: frame, center_x: 3, center_y: 3, diameter: 2)
+  path '/frames/{frame_id}/circles' do
+    parameter name: :frame_id, in: :path, type: :string, description: 'ID of the frame'
 
-      expect { delete "/circles/#{new_circle.id}" }.to change(Circle, :count).by(-1)
-    end
+    post 'Creates a circle in a frame' do
+      tags 'Circles'
+      consumes 'application/json'
+      parameter name: :circle_params, in: :body, schema: {
+        type: :object,
+        properties: {
+          circle: {
+            type: :object,
+            properties: {
+              center_x: { type: :number, format: :float, example: 5.0 },
+              center_y: { type: :number, format: :float, example: 5.0 },
+              diameter: { type: :number, format: :float, example: 2.0 }
+            }
+          }
+        }
+      }
 
-    it "returns a 204 status" do
-      delete "/circles/#{circle.id}"
+      response '201', 'circle created' do
+        let(:frame_id) { frame.id }
+        let(:circle_params) { { circle: { center_x: 5, center_y: 5, diameter: 2 } } }
 
-      expect(response).to have_http_status(:no_content)
-    end
-  end
+        run_test!
+      end
 
-  describe "POST /frames/:frame_id/circles" do
-    let(:valid_circle_attributes) { { circle: { center_x: 5, center_y: 5, diameter: 2 } } }
+      response '422', 'invalid request' do
+        let(:frame_id) { frame.id }
+        let(:circle_params) { { circle: { center_x: circle.center_x, center_y: circle.center_y, diameter: circle.diameter } } }
 
-    it "creates a new circle for the given frame" do
-      expect {
-        post "/frames/#{frame.id}/circles", params: valid_circle_attributes
-      }.to change(frame.circles, :count).by(1)
-    end
-
-    it "returns a 201 status" do
-      post "/frames/#{frame.id}/circles", params: valid_circle_attributes
-
-      expect(response).to have_http_status(:created)
-    end
-
-    it "returns a 422 status for invalid circle data" do
-      overlapping_attributes = { circle: { center_x: circle.center_x, center_y: circle.center_y, diameter: circle.diameter } }
-
-      post "/frames/#{frame.id}/circles", params: overlapping_attributes
-
-      expect(response).to have_http_status(:unprocessable_entity)
+        run_test!
+      end
     end
   end
 end

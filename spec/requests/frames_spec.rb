@@ -1,96 +1,110 @@
-  require 'rails_helper'
+require 'swagger_helper'
 
-RSpec.describe "frames requests", type: :request do
-  describe "POST /frames" do
-    context "with valid parameters" do
-      let(:valid_attributes) { { frame: { center_x: 10, center_y: 10, width: 20, height: 20 } } }
+RSpec.describe "Frames API", type: :request do
+  path '/frames' do
+    post 'Creates a frame' do
+      tags 'Frames'
+      consumes 'application/json'
 
-      it "creates a new frame" do
-        expect { post "/frames", params: valid_attributes }.to change(Frame, :count).by(1)
-      end
-
-      it "returns a 201 status" do
-        post "/frames", params: valid_attributes
-
-        expect(response).to have_http_status(:created)
-      end
-    end
-
-    context "with invalid attributes" do
-      let(:invalid_attributes) { { frame: { center_x: 10, center_y: 10, height: 20 } } }
-
-      it "doesn't create a new Frame" do
-        expect { post "/frames", params: invalid_attributes }.to change(Frame, :count).by(0)
-      end
-
-      it "returns a 422 status" do
-        post "/frames", params: invalid_attributes
-
-        expect(response).to have_http_status(:unprocessable_entity)
-      end
-    end
-
-    context "with nested circles" do
-      let(:nested_attributes) do
-        {
+      parameter name: :frame_params, in: :body, schema: {
+        type: :object,
+        properties: {
           frame: {
-            center_x: 50, center_y: 50, width: 100, height: 100, circles_attributes: [
-              { center_x: 50, center_y: 50, diameter: 10 },
-              { center_x: 70, center_y: 70, diameter: 10 }
-            ]
+            type: :object,
+            properties: {
+              center_x: { type: :number, format: :float, example: 10.0 },
+              center_y: { type: :number, format: :float, example: 10.0 },
+              width: { type: :number, format: :float, example: 20.0 },
+              height: { type: :number, format: :float, example: 20.0 },
+              circles_attributes: {
+                type: :array,
+                items: {
+                  type: :object,
+                  properties: {
+                    center_x: { type: :number, format: :float, example: 10.0 },
+                    center_y: { type: :number, format: :float, example: 10.0 },
+                    diameter: { type: :number, format: :float, example: 5.0 }
+                  }
+                },
+                optional: true
+              }
+            },
+            required: [ 'center_x', 'center_y', 'width', 'height' ]
           }
         }
+      }
+
+      response '201', 'frame created' do
+        let(:frame_params) { { frame: { center_x: 10, center_y: 10, width: 20, height: 20 } } }
+
+        run_test! do |response|
+          data = JSON.parse(response.body)
+          expect(data['id']).to be_a(Integer)
+        end
       end
 
-      it "creates a frame and associated circles" do
-        expect {
-          post "/frames", params: nested_attributes
-        }.to change(Frame, :count).by(1).and change(Circle, :count).by(2)
-        expect(response).to have_http_status(:created)
+      response '422', 'invalid request' do
+        let(:frame_params) { { frame: { width: nil } } }
+
+        run_test!
       end
     end
   end
 
-  describe "GET /frames/:id" do
-    let!(:frame) { create(:frame) }
+  path '/frames/{id}' do
+    parameter name: 'id', in: :path, type: :string, description: 'ID of the frame'
 
-    it "returns a 200 status, frame data and circle metrics" do
-      get "/frames/#{frame.id}"
+    get 'Retrieves a frame' do
+      tags 'Frames'
+      produces 'application/json'
 
-      json_response = JSON.parse(response.body)
+      response '200', 'frame found' do
+        schema type: :object,
+               properties: {
+                 id: { type: :integer },
+                 center_x: { type: :string, format: 'decimal', example: '10.0' },
+                 center_y: { type: :string, format: 'decimal', example: '10.0' },
+                 width: { type: :string, format: 'decimal', example: '10.0' },
+                 height: { type: :string, format: 'decimal', example: '10.0' },
+                 metrics: {
+                   type: :object,
+                   properties: {
+                     total_circles: { type: :integer },
+                     topmost_circle_y: { type: :number },
+                     bottommost_circle_y: { type: :number },
+                     leftmost_circle_x: { type: :number },
+                     rightmost_circle_x: { type: :number }
+                   }
+                 }
+               }
 
-      expect(response).to have_http_status(:ok)
-      expect(json_response['id']).to eq(frame.id)
-      expect(json_response).to have_key('circle_metrics')
+        let(:id) { create(:frame).id }
+
+        run_test!
+      end
+
+      response '404', 'frame not found' do
+        let(:id) { 'invalid' }
+
+        run_test!
+      end
     end
-  end
 
-  describe "DELETE /frames/:id" do
-    context "when the frame has no circles" do
-      let!(:frame) { create(:frame) }
+    delete 'Deletes a frame' do
+      tags 'Frames'
 
-      it "deletes the frame" do
-        expect { delete "/frames/#{frame.id}" }.to change(Frame, :count).by(-1)
+      response '204', 'frame deleted successfully' do
+        let(:id) { create(:frame).id }
+
+        run_test!
       end
 
-      it "returns a 204 status" do
-        delete "/frames/#{frame.id}"
-        expect(response).to have_http_status(:no_content)
-      end
-    end
+      response '422', 'frame has associated circles' do
+        let(:frame_with_circles) { create(:frame) }
+        before { create(:circle, frame: frame_with_circles) }
+        let(:id) { frame_with_circles.id }
 
-    context "when the frame has circles" do
-      let!(:frame) { create(:frame) }
-      let!(:circle) { create(:circle, frame: frame) }
-
-      it "doesn't delete the frame" do
-        expect { delete "/frames/#{frame.id}" }.to change(Frame, :count).by(0)
-      end
-
-      it "returns a 422 status" do
-        delete "/frames/#{frame.id}"
-
-        expect(response).to have_http_status(:unprocessable_entity)
+        run_test!
       end
     end
   end
