@@ -4,7 +4,7 @@ gem "bootsnap", require: false
 gem "kamal", require: false
 gem "pg", "~> 1.1"
 gem "puma", ">= 5.0"
-gem "rails", "~> 8.0.3"
+gem "rails", "~> 8.0.4"
 gem "solid_cache"
 gem "solid_queue"
 gem "solid_cable"
